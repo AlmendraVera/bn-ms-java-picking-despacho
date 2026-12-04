@@ -1,0 +1,33 @@
+name: CI picking-despacho
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar, probar y construir la imagen
+        run: docker build --progress=plain -t "bn-picking-despacho:$GITHUB_SHA" .
+      - name: Verificar el endpoint y extraer el JAR
+        run: |
+          docker run -d --name bn-ci -p 127.0.0.1:8084:8084 -e SPRING_H2_CONSOLE_ENABLED=false "bn-picking-despacho:$GITHUB_SHA"
+          trap 'docker rm -f bn-ci >/dev/null' EXIT
+          if ! curl --fail --silent --show-error --max-time 5 --retry 12 --retry-all-errors --retry-delay 5 http://127.0.0.1:8084/api/despachos > /dev/null; then
+            docker logs bn-ci
+            exit 1
+          fi
+          docker cp bn-ci:/app/app.jar app.jar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bn-picking-despacho
+          path: app.jar
+          if-no-files-found: error
