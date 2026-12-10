@@ -19,7 +19,7 @@ RUN groupadd --system bn && useradd --system --gid bn --no-create-home bn
 COPY --from=build /app/target/bn-ms-java-*.jar app.jar
 USER bn
 
-EXPOSE PUERTO
+EXPOSE 8084
 
 # Marca el contenedor como "healthy" cuando el puerto responde (Swarm lo usa para reemplazar réplicas caídas)
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
