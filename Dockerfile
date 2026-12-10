@@ -23,6 +23,6 @@ EXPOSE PUERTO
 
 # Marca el contenedor como "healthy" cuando el puerto responde (Swarm lo usa para reemplazar réplicas caídas)
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
-  CMD bash -c 'exec 3<>/dev/tcp/127.0.0.1/PUERTO' || exit 1
+  CMD bash -c 'exec 3<>/dev/tcp/127.0.0.1/8084' || exit 1
 
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "app.jar"]
