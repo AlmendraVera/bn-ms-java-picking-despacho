@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  packages: write
 
 jobs:
   build-test:
@@ -16,10 +17,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Compilar, probar y construir la imagen
-        run: docker build --progress=plain -t "bn-picking-despacho:$GITHUB_SHA" .
+        run: docker build --progress=plain -t "bn-picking:$GITHUB_SHA" .
       - name: Verificar el endpoint y extraer el JAR
         run: |
-          docker run -d --name bn-ci -p 127.0.0.1:8084:8084 -e SPRING_H2_CONSOLE_ENABLED=false "bn-picking-despacho:$GITHUB_SHA"
+          docker run -d --name bn-ci -p 127.0.0.1:8084:8084 -e SPRING_H2_CONSOLE_ENABLED=false "bn-picking:$GITHUB_SHA"
           trap 'docker rm -f bn-ci >/dev/null' EXIT
           if ! curl --fail --silent --show-error --max-time 5 --retry 12 --retry-all-errors --retry-delay 5 http://127.0.0.1:8084/api/despachos > /dev/null; then
             docker logs bn-ci
@@ -31,3 +32,22 @@ jobs:
           name: bn-picking-despacho
           path: app.jar
           if-no-files-found: error
+
+      - name: Iniciar sesion en GHCR
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publicar imagen Docker
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: |
+          IMAGE="ghcr.io/bodega-nube-java/bn-ms-java-picking-despacho"
+
+          docker tag "bn-picking:$GITHUB_SHA" "$IMAGE:latest"
+          docker tag "bn-picking:$GITHUB_SHA" "$IMAGE:$GITHUB_SHA"
+
+          docker push "$IMAGE:latest"
+          docker push "$IMAGE:$GITHUB_SHA"
