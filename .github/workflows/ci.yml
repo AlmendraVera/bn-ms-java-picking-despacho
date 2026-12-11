@@ -60,3 +60,25 @@ jobs:
             ${{ env.IMAGE }}:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  deploy:
+    needs: publish
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Desplegar la nueva imagen en el clúster Swarm
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+        run: |
+          install -m 600 /dev/null key.pem
+          printf '%s\n' "$EC2_SSH_KEY" > key.pem
+          ssh -i key.pem -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 ubuntu@"$EC2_HOST" \
+            "sudo docker service update --image ${{ env.IMAGE }}:${{ github.sha }} bn_picking-despacho"
+          rm -f key.pem
+      - name: Verificar que el servicio responde en la nube
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+        run: |
+          curl --fail --silent --show-error --max-time 10 --retry 6 --retry-delay 10 --retry-all-errors \
+            "http://$EC2_HOST:8084/api/despachos" > /dev/null
